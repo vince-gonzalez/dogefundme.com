@@ -1,0 +1,234 @@
+#!/usr/bin/env node
+/* ============================================================
+ * dogefundme — send, request and check Dogecoin from a terminal
+ *
+ * This tool never holds a key, a seed, or a session, and it never moves
+ * money. It resolves a handle to an address, renders a payment QR, and
+ * reads the public ledger. Your own wallet signs; this only composes.
+ *
+ * That is a deliberate ceiling, not an unfinished feature. `npx` runs
+ * whatever version is current in the registry at the moment you invoke
+ * it -- a key handed to `npx <anything>` is handed to every future
+ * version of that package, including ones the author did not write.
+ * So there is nothing here to hand over.
+ *
+ * Author: Vince Gonzalez (F-Keys) · https://f-keys.com
+ * ============================================================ */
+'use strict';
+
+var qr = require('../lib/qr.js');
+var doge = require('../lib/doge.js');
+var resolver = require('../lib/resolve.js');
+var chain = require('../lib/chain.js');
+
+var C = {
+  dim: '[2m', bold: '[1m', reset: '[0m',
+  gold: '[38;5;178m', green: '[38;5;42m', red: '[38;5;203m', grey: '[38;5;245m'
+};
+if (process.env.NO_COLOR || !process.stdout.isTTY) {
+  Object.keys(C).forEach(function (k) { C[k] = ''; });
+}
+
+function out(s) { process.stdout.write((s === undefined ? '' : s) + '\n'); }
+function banner() { out(''); out('  ' + C.gold + C.bold + 'dogefundme' + C.reset + C.dim + '  much terminal' + C.reset); out(''); }
+function die(msg) { out(''); out('  ' + C.red + '✕ ' + msg + C.reset); out(''); process.exit(1); }
+
+function usage() {
+  banner();
+  out('  ' + C.bold + 'send' + C.reset + '     npx dogefundme @vince 4.2');
+  out('  ' + C.bold + 'request' + C.reset + '  npx dogefundme ask 4.2 --to @vince');
+  out('  ' + C.bold + 'check' + C.reset + '    npx dogefundme @vince inbox');
+  out('  ' + C.bold + 'publish' + C.reset + '  npx dogefundme setup @vince D8x…');
+  out('');
+  out('  ' + C.dim + 'A handle resolves through public DNS. A raw D… address works too.' + C.reset);
+  out('  ' + C.dim + 'No keys, no seed, no login. Your wallet signs; this only draws the QR.' + C.reset);
+  out('');
+  out('  ' + C.dim + 'flags   --for "note"   --domain example.com   --no-watch   --json' + C.reset);
+  out('');
+}
+
+function showQR(uri, label) {
+  var ecc = qr.chooseEcc(uri);
+  if (!ecc) {
+    var d = qr.dimensions(uri, 'L');
+    out('  ' + C.red + 'Terminal too small for a scannable code' + C.reset);
+    out('  ' + C.dim + 'needs ' + d.cols + '×' + d.rows + ', this window is ' +
+        qr.termCols() + '×' + (qr.termRows() + 2) +
+        (uri.length > 70 ? ' — a shorter --for note would help' : '') + C.reset);
+    out('');
+  } else {
+    out(qr.render(uri, { ecc: ecc }));
+    out('');
+  }
+  if (label) { out('  ' + C.dim + label + C.reset); }
+  out('  ' + uri);
+  out('');
+}
+
+async function resolveOrDie(target, domain) {
+  var r = await resolver.resolve(target, { domain: domain });
+  if (!r.ok) die(r.error);
+  return r;
+}
+
+function printResolved(r) {
+  if (r.via === 'dns') {
+    out('  ' + C.dim + '@' + r.handle + ' →' + C.reset + '  ' + C.bold + r.address + C.reset);
+    out('  ' + C.dim + 'via DNS  ' + r.record + C.reset);
+  } else {
+    out('  ' + C.bold + r.address + C.reset);
+    out('  ' + C.dim + 'address given directly, checksum valid' + C.reset);
+  }
+  out('  ' + C.dim + 'Check this address before you send. Dogecoin is irreversible.' + C.reset);
+  out('');
+}
+
+var SPIN = ['⠋','⠙','⠹','⠸','⠼','⠴','⠦','⠧','⠇','⠏'];
+
+async function watch(address, expect) {
+  var i = 0, t = null;
+  if (process.stdout.isTTY) {
+    t = setInterval(function () {
+      process.stdout.write('\r  ' + C.gold + SPIN[i++ % SPIN.length] + C.reset +
+                           ' ' + C.dim + 'watching the chain… ctrl-c to stop' + C.reset + '   ');
+    }, 120);
+  } else {
+    out('  watching the chain…');
+  }
+  var res = await chain.watchForPayment(address, { expect: expect });
+  if (t) { clearInterval(t); process.stdout.write('\r' + ' '.repeat(60) + '\r'); }
+
+  if (!res.ok) {
+    if (res.timedOut) { out('  ' + C.dim + '· stopped watching (nothing arrived yet — it may still land)' + C.reset); out(''); return; }
+    out('  ' + C.dim + '· ' + res.error + C.reset); out(''); return;
+  }
+  var p = res.payment;
+  out('  ' + C.green + '✓ received ' + chain.fmt(p.doge) + ' DOGE' + C.reset +
+      C.dim + (p.block ? '  block ' + p.block : '  unconfirmed') +
+      '  ' + p.confirmations + ' conf' + C.reset);
+  if (res.mismatch) out('  ' + C.red + '! that is not the amount requested' + C.reset);
+  out('  ' + C.dim + p.txid + C.reset);
+  out('');
+}
+
+/* ---------------------------------------------------------------- send */
+async function cmdSend(target, amountArg, opts) {
+  var r = await resolveOrDie(target, opts.domain);
+  var amt = doge.parseAmount(amountArg);
+  if (!amt.ok) die(amt.error);
+
+  var uri = doge.buildURI(r.address, amt.text, opts.for);
+  if (opts.json) { out(JSON.stringify({ address: r.address, amount: amt.amount, uri: uri, via: r.via }, null, 2)); return; }
+
+  banner();
+  printResolved(r);
+  if (amt.amount) out('  ' + C.bold + chain.fmt(amt.amount) + ' DOGE' + C.reset + (opts.for ? C.dim + '  · ' + opts.for + C.reset : ''));
+  else out('  ' + C.dim + 'no amount set — the sender chooses' + C.reset);
+  out('');
+  showQR(uri, 'scan with your wallet');
+
+  if (opts.watch !== false) await watch(r.address, amt.amount);
+}
+
+/* ----------------------------------------------------------------- ask */
+async function cmdAsk(amountArg, opts) {
+  if (!opts.to) die('who is being paid? add --to @yourhandle or --to D8x…');
+  var r = await resolveOrDie(opts.to, opts.domain);
+  var amt = doge.parseAmount(amountArg);
+  if (!amt.ok) die(amt.error);
+
+  var uri = doge.buildURI(r.address, amt.text, opts.for);
+  if (opts.json) { out(JSON.stringify({ address: r.address, amount: amt.amount, uri: uri }, null, 2)); return; }
+
+  banner();
+  out('  ' + C.bold + 'requesting ' + (amt.amount ? chain.fmt(amt.amount) + ' DOGE' : 'any amount') + C.reset +
+      (opts.for ? C.dim + '  · ' + opts.for + C.reset : ''));
+  out('  ' + C.dim + 'to ' + doge.shorten(r.address) + C.reset);
+  out('');
+  showQR(uri, 'share this — anyone who scans it pays you');
+
+  if (opts.watch !== false) await watch(r.address, amt.amount);
+}
+
+/* --------------------------------------------------------------- inbox */
+async function cmdInbox(target, opts) {
+  var r = await resolveOrDie(target, opts.domain);
+  var res = await chain.fetchAddress(r.address, { limit: opts.limit || 10 });
+  if (!res.ok) die(res.error);
+
+  if (opts.json) { out(JSON.stringify(res, null, 2)); return; }
+
+  banner();
+  printResolved(r);
+  out('  ' + C.bold + chain.fmt(res.balance) + ' DOGE' + C.reset + C.dim + '  balance' + C.reset);
+  out('  ' + C.dim + chain.fmt(res.received) + ' DOGE received over ' + res.txCount + ' transactions' + C.reset);
+  out('');
+  if (!res.incoming.length) {
+    out('  ' + C.dim + 'nothing has arrived yet' + C.reset);
+  } else {
+    res.incoming.slice(0, opts.limit || 10).forEach(function (t) {
+      var when = t.at ? String(t.at).slice(0, 16).replace('T', ' ') : 'pending';
+      out('  ' + C.green + '↓ ' + C.reset + C.bold + chain.fmt(t.doge).padStart(14) + ' DOGE' + C.reset +
+          C.dim + '   ' + when + '   ' + (t.confirmations ? t.confirmations + ' conf' : 'unconfirmed') + C.reset);
+    });
+  }
+  out('');
+  out('  ' + C.dim + 'This reads the public ledger. Anyone can run it for any address.' + C.reset);
+  out('');
+}
+
+/* --------------------------------------------------------------- setup */
+function cmdSetup(handle, address, opts) {
+  if (!handle || !address) die('usage: npx dogefundme setup @vince D8x…');
+  var h = String(handle).replace(/^@/, '').toLowerCase();
+  var v = doge.validateAddress(address);
+  if (!v.ok) die('that address is not valid: ' + v.error);
+
+  var domain = opts.domain || resolver.DEFAULT_DOMAIN;
+  banner();
+  out('  Publish this TXT record and @' + h + ' resolves for everyone:');
+  out('');
+  out('  ' + C.dim + 'name ' + C.reset + C.bold + resolver.recordName(h, domain) + C.reset);
+  out('  ' + C.dim + 'type ' + C.reset + 'TXT');
+  out('  ' + C.dim + 'data ' + C.reset + C.bold + 'dogecoin:' + address + C.reset);
+  out('');
+  out('  ' + C.dim + 'Public on purpose. Anyone can dig it, so the mapping cannot be' + C.reset);
+  out('  ' + C.dim + 'changed quietly — including by whoever runs the domain.' + C.reset);
+  out('');
+  out('  ' + C.dim + 'verify:  dig +short TXT ' + resolver.recordName(h, domain) + C.reset);
+  out('');
+}
+
+/* ----------------------------------------------------------------- cli */
+function parse(argv) {
+  var opts = { watch: true }, rest = [];
+  for (var i = 0; i < argv.length; i++) {
+    var a = argv[i];
+    if (a === '--for') opts.for = argv[++i];
+    else if (a === '--to') opts.to = argv[++i];
+    else if (a === '--domain') opts.domain = argv[++i];
+    else if (a === '--limit') opts.limit = parseInt(argv[++i], 10);
+    else if (a === '--no-watch') opts.watch = false;
+    else if (a === '--json') { opts.json = true; opts.watch = false; }
+    else if (a === '-h' || a === '--help') opts.help = true;
+    else if (a === '-v' || a === '--version') opts.version = true;
+    else rest.push(a);
+  }
+  return { opts: opts, args: rest };
+}
+
+async function main() {
+  var p = parse(process.argv.slice(2));
+  var a = p.args, o = p.opts;
+
+  if (o.version) { out(require('../package.json').version); return; }
+  if (o.help || !a.length) { usage(); return; }
+
+  var cmd = a[0];
+  if (cmd === 'setup') return cmdSetup(a[1], a[2], o);
+  if (cmd === 'ask') return await cmdAsk(a[1], o);
+  if (a[1] === 'inbox' || cmd === 'inbox') return await cmdInbox(cmd === 'inbox' ? a[1] : a[0], o);
+  return await cmdSend(a[0], a[1], o);
+}
+
+main().catch(function (e) { die(e && e.message ? e.message : String(e)); });

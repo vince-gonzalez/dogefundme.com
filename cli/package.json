@@ -1,0 +1,53 @@
+{
+  "name": "dogefundme",
+  "version": "0.1.0",
+  "description": "Send, request and check Dogecoin from your terminal. Resolves @handles through public DNS, renders a scannable QR, and watches the chain. Holds no keys and never moves money — your own wallet signs.",
+  "keywords": [
+    "dogecoin",
+    "doge",
+    "crypto",
+    "cli",
+    "terminal",
+    "qr",
+    "qrcode",
+    "payments",
+    "tip",
+    "tipping",
+    "bip21",
+    "bip353",
+    "dns",
+    "non-custodial",
+    "zero-dependency",
+    "npx",
+    "wallet",
+    "payment-request",
+    "f-keys"
+  ],
+  "bin": {
+    "dogefundme": "bin/dogefundme.js"
+  },
+  "main": "lib/doge.js",
+  "files": [
+    "bin/",
+    "lib/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "homepage": "https://dogefundme.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zengineco/dogefundme.com.git",
+    "directory": "cli"
+  },
+  "bugs": {
+    "url": "https://github.com/zengineco/dogefundme.com/issues"
+  },
+  "author": "Vince Gonzalez (F-Keys) <hello@f-keys.com> (https://f-keys.com)",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  }
+}
