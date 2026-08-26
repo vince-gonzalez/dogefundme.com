@@ -76,6 +76,8 @@ nslookup -type=TXT vince.user._doge-payment.dogefundme.com
 --for "note"        attach a message to the payment
 --to @handle        who gets paid (ask)
 --domain example.com   resolve handles at another domain
+--dns cloudflare    resolve over DNS-over-HTTPS (cloudflare | google | an IP)
+                    bypasses a stale system cache and reports the TTL
 --limit 20          how many inbox entries
 --no-watch          skip the chain watch
 --json              machine-readable, no QR

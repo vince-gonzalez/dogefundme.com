@@ -81,7 +81,7 @@ function usage() {
   out('  ' + C.dim + 'A handle resolves through public DNS. A raw D… address works too.' + C.reset);
   out('  ' + C.dim + 'No keys, no seed, no login. Your wallet signs; this only draws the QR.' + C.reset);
   out('');
-  out('  ' + C.dim + 'flags   --for "note"   --domain example.com   --no-watch   --json' + C.reset);
+  out('  ' + C.dim + 'flags   --for "note"   --domain example.com   --dns cloudflare   --no-watch   --json' + C.reset);
   out('');
 }
 
@@ -142,8 +142,8 @@ function showQR(uri, label) {
   out('');
 }
 
-async function resolveOrDie(target, domain) {
-  var r = await resolver.resolve(target, { domain: domain });
+async function resolveOrDie(target, opts) {
+  var r = await resolver.resolve(target, { domain: opts.domain, dns: opts.dns });
   if (!r.ok) die(r.error);
   return r;
 }
@@ -153,6 +153,10 @@ function printResolved(r) {
     out('  ' + C.dim + '@' + r.handle + C.reset + '  ' + C.bold + r.address + C.reset);
   } else {
     out('  ' + C.bold + r.address + C.reset);
+  }
+  if (r.via === 'dns' && r.ttl !== null && r.ttl !== undefined) {
+    out('  ' + C.dim + 'ttl ' + r.ttl + 's via ' + r.source +
+        (r.longTtl ? '  — long: a stale copy could outlive a correction' : '') + C.reset);
   }
   out('  ' + C.dim + 'check this address — dogecoin is irreversible' + C.reset);
   out('');
@@ -202,7 +206,7 @@ async function watch(address, expect) {
 
 /* ---------------------------------------------------------------- send */
 async function cmdSend(target, amountArg, opts) {
-  var r = await resolveOrDie(target, opts.domain);
+  var r = await resolveOrDie(target, opts);
   var amt = doge.parseAmount(amountArg);
   if (!amt.ok) die(amt.error);
 
@@ -222,7 +226,7 @@ async function cmdSend(target, amountArg, opts) {
 /* ----------------------------------------------------------------- ask */
 async function cmdAsk(amountArg, opts) {
   if (!opts.to) die('who is being paid? add --to @yourhandle or --to D8x…');
-  var r = await resolveOrDie(opts.to, opts.domain);
+  var r = await resolveOrDie(opts.to, opts);
   var amt = doge.parseAmount(amountArg);
   if (!amt.ok) die(amt.error);
 
@@ -241,7 +245,7 @@ async function cmdAsk(amountArg, opts) {
 
 /* --------------------------------------------------------------- inbox */
 async function cmdInbox(target, opts) {
-  var r = await resolveOrDie(target, opts.domain);
+  var r = await resolveOrDie(target, opts);
   var res = await chain.fetchAddress(r.address, { limit: opts.limit || 10 });
   if (!res.ok) die(res.error);
 
@@ -297,6 +301,7 @@ function parse(argv) {
     if (a === '--for') opts.for = argv[++i];
     else if (a === '--to') opts.to = argv[++i];
     else if (a === '--domain') opts.domain = argv[++i];
+    else if (a === '--dns') opts.dns = argv[++i];
     else if (a === '--limit') opts.limit = parseInt(argv[++i], 10);
     else if (a === '--no-watch') opts.watch = false;
     else if (a === '--json') { opts.json = true; opts.watch = false; }
