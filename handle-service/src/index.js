@@ -116,12 +116,38 @@ export default {
           });
         }
 
+        // Read-only self-check. A misconfigured token otherwise surfaces
+        // only as a generic failure at claim time, with the real reason
+        // buried in logs nobody can reach mid-setup. Reports Cloudflare's
+        // own message, which never contains the token.
+        if (path === '/diag') {
+          const out = {
+            ok: true,
+            zone_name: env.ZONE_NAME,
+            zone_id_set: !!env.CF_ZONE_ID && env.CF_ZONE_ID !== 'PASTE_ZONE_ID_HERE',
+            pin_secret_set: !!env.PIN_SECRET,
+            token_set: !!env.CF_API_TOKEN,
+            token_is_pin_secret: env.CF_API_TOKEN === env.PIN_SECRET,
+          };
+          try {
+            await findRecord(env, 'diag-probe-does-not-exist');
+            out.dns_api = 'ok — token can read this zone';
+          } catch (e) {
+            out.ok = false;
+            out.dns_api = 'FAILED';
+            out.dns_error = String(e?.message ?? e);
+            out.hint = 'Token needs Zone → DNS → Edit, scoped to this zone. '
+                     + 'Check the zone id matches, and that Client IP filtering is empty.';
+          }
+          return json(out, out.ok ? 200 : 500);
+        }
+
         if (path === '' || path === '/')
           return json({
             ok: true,
             service: 'dogefundme handle service',
             zone: env.ZONE_NAME,
-            endpoints: ['GET /check/:handle', 'GET /resolve/:handle', 'POST /claim', 'POST /update', 'POST /release'],
+            endpoints: ['GET /check/:handle', 'GET /resolve/:handle', 'GET /diag', 'POST /claim', 'POST /update', 'POST /release'],
             note: 'Hosted handles mean this service can change where your money goes. Own a domain and publish your own record if you would rather trust nobody.',
           });
 

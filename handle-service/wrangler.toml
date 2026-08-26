@@ -14,7 +14,7 @@ routes = [
 # ---------------------------------------------------------------------
 [vars]
 ZONE_NAME = "dogefundme.com"
-CF_ZONE_ID = "PASTE_ZONE_ID_HERE"
+CF_ZONE_ID = "51174b3a9f611e7158df92ef1e6e5f81"
 
 # ---------------------------------------------------------------------
 # SECRETS — exactly two. Run each on its own and read the label first.
