@@ -1,0 +1,16 @@
+{
+  "name": "dogefundme-handles",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker that lets someone claim @handle under dogefundme.com and publish a Dogecoin address to it as a public DNS TXT record.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create dogefundme-handles",
+    "db:init": "wrangler d1 execute dogefundme-handles --remote --file=./schema.sql",
+    "db:init:local": "wrangler d1 execute dogefundme-handles --local --file=./schema.sql",
+    "test": "node test.mjs"
+  },
+  "license": "MIT"
+}

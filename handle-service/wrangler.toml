@@ -1,0 +1,25 @@
+name = "dogefundme-handles"
+main = "src/index.js"
+compatibility_date = "2026-08-01"
+
+# Served under the site so there is no second domain to trust.
+routes = [
+  { pattern = "dogefundme.com/h/*", zone_name = "dogefundme.com" }
+]
+
+[vars]
+ZONE_NAME = "dogefundme.com"
+
+# CF_ZONE_ID is not a secret (it appears in the dashboard URL) but is set
+# alongside the token for clarity:
+#   npx wrangler secret put CF_ZONE_ID
+#
+# Secrets, set with `npx wrangler secret put <NAME>`:
+#   PIN_SECRET    — random, 32+ bytes. Rotating it invalidates every PIN.
+#   CF_API_TOKEN  — scoped to Zone:DNS:Edit on dogefundme.com ONLY.
+#                   Not a global key. This worker is internet-facing.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dogefundme-handles"
+database_id = "REPLACE_AFTER_CREATE"
