@@ -17,13 +17,18 @@
 
 var GLYPH = 'Đ';   // Đ
 
+// The stroke crosses the STEM ONLY and overhangs to the left. Running it
+// all the way across splits the bowl in two, and the result reads as a
+// capital B -- which is what the first version of this did.
 var BLOCK = [
-  ' ▄██████▄  ',
-  ' ███   ▀██ ',
-  '▄███▄▄▄▄██▌',
-  '▀███▀▀▀▀██▌',
-  ' ███   ▄██ ',
-  ' ▀██████▀  '
+  '  ██████▄  ',
+  '  ██   ▀██ ',
+  '  ██     ██',
+  '████     ██',
+  '████     ██',
+  '  ██     ██',
+  '  ██   ▄██ ',
+  '  ██████▀  '
 ];
 
 /**
