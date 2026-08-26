@@ -51,12 +51,15 @@ export async function findRecord(env, handle) {
  */
 export async function publish(env, handle, address, existingId) {
   const name = recordName(handle, env.ZONE_NAME);
+  // No `comment` field. Cloudflare validates it, and a rejected comment
+  // fails the whole write while reads keep working -- which looks like a
+  // permissions problem and is not one. Nothing decorative goes in a
+  // request that publishes a payment address.
   const body = JSON.stringify({
     type: 'TXT',
     name,
     content: `dogecoin:${address}`,
     ttl: 300,
-    comment: 'dogefundme handle — Payment Identity Resolution',
   });
 
   if (existingId) {
