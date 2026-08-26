@@ -129,15 +129,32 @@ export default {
             token_set: !!env.CF_API_TOKEN,
             token_is_pin_secret: env.CF_API_TOKEN === env.PIN_SECRET,
           };
+          // READ first, then WRITE. Testing only the read is how a
+          // diagnostic reports healthy while every claim fails: a
+          // Zone:DNS:Read token passes the read probe and cannot
+          // publish anything. Check the capability the work needs.
           try {
             await findRecord(env, 'diag-probe-does-not-exist');
-            out.dns_api = 'ok — token can read this zone';
+            out.dns_read = 'ok';
           } catch (e) {
             out.ok = false;
-            out.dns_api = 'FAILED';
+            out.dns_read = 'FAILED';
             out.dns_error = String(e?.message ?? e);
-            out.hint = 'Token needs Zone → DNS → Edit, scoped to this zone. '
-                     + 'Check the zone id matches, and that Client IP filtering is empty.';
+            out.hint = 'Token cannot read the zone. Check the zone id and that the token is scoped to this zone.';
+            return json(out, 500);
+          }
+
+          const probe = 'diag-probe';
+          try {
+            const id = await publish(env, probe, 'DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L', null);
+            await remove(env, id);
+            out.dns_write = 'ok — token can publish and delete records';
+          } catch (e) {
+            out.ok = false;
+            out.dns_write = 'FAILED';
+            out.dns_error = String(e?.message ?? e);
+            out.hint = 'Token can READ but not WRITE. It needs Zone → DNS → Edit, '
+                     + 'not Zone → DNS → Read. Recreate it with Edit and set it again.';
           }
           return json(out, out.ok ? 200 : 500);
         }
