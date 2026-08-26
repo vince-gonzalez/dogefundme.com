@@ -87,6 +87,39 @@ function usage() {
 
 function ecc0(uri) { return qr.chooseEcc(uri) || 'L'; }
 
+/**
+ * Set the mark to the RIGHT of the QR rather than above it.
+ *
+ * Vertical rows are the scarce resource -- the code needs almost all of
+ * a 24-row terminal -- while the columns beside a ~41-wide QR are free.
+ * Putting the mark there costs the payment code nothing, which is why
+ * it can be shown at all on a normal-sized window.
+ *
+ * Returns the QR unchanged when the columns are not there.
+ */
+function besideQR(rendered, qrCols) {
+  var lines = rendered.split('\n');
+  var GAP = 4;
+  var free = (process.stdout.columns || 80) - qrCols - GAP;
+  var art = mark.BLOCK;
+  var wordmark = 'dogefundme';
+  var artWidth = Math.max(art[0].length, wordmark.length);
+  if (free < artWidth + 1) return rendered;
+
+  // vertically centre the mark against the code
+  var top = Math.max(0, Math.floor((lines.length - (art.length + 2)) / 2));
+  var pad = ' '.repeat(GAP);
+
+  return lines.map(function (line, i) {
+    var row = i - top;
+    var piece = null;
+    if (row >= 0 && row < art.length) piece = art[row];
+    else if (row === art.length + 1) piece = wordmark;
+    if (piece === null) return line;
+    return line + pad + C.gold + piece + C.reset;
+  }).join('\n');
+}
+
 function showQR(uri, label) {
   var ecc = qr.chooseEcc(uri);
   if (!ecc) {
@@ -97,7 +130,7 @@ function showQR(uri, label) {
         (uri.length > 70 ? ' — a shorter --for note would help' : '') + C.reset);
     out('');
   } else {
-    out(qr.render(uri, { ecc: ecc, color: COLOR }));
+    out(besideQR(qr.render(uri, { ecc: ecc, color: COLOR }), qr.dimensions(uri, ecc).cols));
     out('');
     if (!COLOR) {
       out('  ' + C.dim + 'no colour support detected — drawn for a dark terminal.' + C.reset);
@@ -176,7 +209,7 @@ async function cmdSend(target, amountArg, opts) {
   var uri = doge.buildURI(r.address, amt.text, opts.for);
   if (opts.json) { out(JSON.stringify({ address: r.address, amount: amt.amount, uri: uri, via: r.via }, null, 2)); return; }
 
-  banner(qr.dimensions(uri, ecc0(uri)).rows + 8);
+  banner(999);
   printResolved(r);
   if (amt.amount) out('  ' + C.bold + chain.fmt(amt.amount) + ' DOGE' + C.reset + (opts.for ? C.dim + '  · ' + opts.for + C.reset : ''));
   else out('  ' + C.dim + 'no amount set — the sender chooses' + C.reset);
@@ -196,7 +229,7 @@ async function cmdAsk(amountArg, opts) {
   var uri = doge.buildURI(r.address, amt.text, opts.for);
   if (opts.json) { out(JSON.stringify({ address: r.address, amount: amt.amount, uri: uri }, null, 2)); return; }
 
-  banner(qr.dimensions(uri, ecc0(uri)).rows + 8);
+  banner(999);
   out('  ' + C.bold + 'requesting ' + (amt.amount ? chain.fmt(amt.amount) + ' DOGE' : 'any amount') + C.reset +
       (opts.for ? C.dim + '  · ' + opts.for + C.reset : ''));
   out('  ' + C.dim + 'to ' + doge.shorten(r.address) + C.reset);
