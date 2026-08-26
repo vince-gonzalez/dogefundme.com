@@ -56,6 +56,16 @@ It prints the exact record to add. Verify it from anywhere:
 dig +short TXT vince.user._doge-payment.dogefundme.com
 ```
 
+On Windows, `dig` is not installed. Use one of:
+
+```powershell
+Resolve-DnsName -Type TXT vince.user._doge-payment.dogefundme.com
+```
+
+```
+nslookup -type=TXT vince.user._doge-payment.dogefundme.com
+```
+
 **One honest limitation:** BIP-353 requires DNSSEC validation to the root, and Node's stub resolver does not validate DNSSEC. So this trusts the resolver it was handed. That is why the resolved address is always printed before the QR — the human is the last check, and Dogecoin is irreversible.
 
 ---

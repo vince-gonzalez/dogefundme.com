@@ -1,6 +1,6 @@
 {
   "name": "dogefundme",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Send, request and check Dogecoin from your terminal. Resolves @handles through public DNS, renders a scannable QR, and watches the chain. Holds no keys and never moves money — your own wallet signs.",
   "keywords": [
     "dogecoin",

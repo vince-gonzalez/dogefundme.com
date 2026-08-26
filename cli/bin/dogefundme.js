@@ -83,6 +83,20 @@ function printResolved(r) {
   out('');
 }
 
+/**
+ * Print the right DNS lookup command for the platform.
+ * `dig` does not ship with Windows, so telling every user to run it is
+ * telling most of them to run a command they do not have.
+ */
+function digHint(name) {
+  if (process.platform === 'win32') {
+    out('  ' + C.dim + 'PowerShell ' + C.reset + 'Resolve-DnsName -Type TXT ' + name);
+    out('  ' + C.dim + 'cmd        ' + C.reset + 'nslookup -type=TXT ' + name);
+  } else {
+    out('  ' + C.dim + '           ' + C.reset + 'dig +short TXT ' + name);
+  }
+}
+
 var SPIN = ['⠋','⠙','⠹','⠸','⠼','⠴','⠦','⠧','⠇','⠏'];
 
 async function watch(address, expect) {
@@ -195,7 +209,8 @@ function cmdSetup(handle, address, opts) {
   out('  ' + C.dim + 'Public on purpose. Anyone can dig it, so the mapping cannot be' + C.reset);
   out('  ' + C.dim + 'changed quietly — including by whoever runs the domain.' + C.reset);
   out('');
-  out('  ' + C.dim + 'verify:  dig +short TXT ' + resolver.recordName(h, domain) + C.reset);
+  out('  ' + C.dim + 'verify it from anywhere:' + C.reset);
+  digHint(resolver.recordName(h, domain));
   out('');
 }
 
