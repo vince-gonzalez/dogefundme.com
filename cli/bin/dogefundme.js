@@ -20,7 +20,7 @@ var qr = require('../lib/qr.js');
 var doge = require('../lib/doge.js');
 var resolver = require('../lib/resolve.js');
 var chain = require('../lib/chain.js');
-var shiba = require('../lib/shiba.js');
+var mark = require('../lib/mark.js');
 
 var ESC = String.fromCharCode(27);
 var C = {
@@ -55,7 +55,7 @@ if (!COLOR) Object.keys(C).forEach(function (k) { C[k] = ''; });
 function out(s) { process.stdout.write((s === undefined ? '' : s) + '\n'); }
 
 /**
- * The dog, but never at the QR's expense. `reserve` is how many rows the
+ * The mark, but never at the QR's expense. `reserve` is how many rows the
  * rest of the command still needs; if the art will not fit above that,
  * it is silently dropped. A picture that pushes a payment code off the
  * screen has made the tool worse.
@@ -63,13 +63,9 @@ function out(s) { process.stdout.write((s === undefined ? '' : s) + '\n'); }
 function banner(reserve) {
   out('');
   if (!process.stdout.isTTY) return;
-  var art = shiba.art(process.stdout.columns || 80);
-  if (!art) return;
   var have = (process.stdout.rows || 24) - (reserve || 0) - 2;
-  if (art.length > have) {
-    art = shiba.SMALL;
-    if (art.length > have) return;
-  }
+  var art = mark.art(process.stdout.columns || 80, have);
+  if (!art) return;
   art.forEach(function (line) { out('  ' + C.gold + line + C.reset); });
   out('');
 }
