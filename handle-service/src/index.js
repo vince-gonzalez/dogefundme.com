@@ -69,6 +69,13 @@ export default {
       console.error('handle-service: missing configuration');
       return json({ ok: false, error: 'Service is misconfigured' }, 500);
     }
+    // A token that is not a Cloudflare token fails only at the moment of
+    // a DNS write, which is long after the person who set it walked away.
+    // Say so at the door instead.
+    if (env.CF_API_TOKEN === env.PIN_SECRET || env.CF_ZONE_ID === 'PASTE_ZONE_ID_HERE') {
+      console.error('handle-service: CF_API_TOKEN or CF_ZONE_ID looks wrong');
+      return json({ ok: false, error: 'Service is misconfigured' }, 500);
+    }
 
     const url = new URL(request.url);
     // The worker is mounted at /h/*, so requests arrive as /h/check/x.

@@ -7,17 +7,27 @@ routes = [
   { pattern = "dogefundme.com/h/*", zone_name = "dogefundme.com" }
 ]
 
+# ---------------------------------------------------------------------
+# NOT SECRET. The zone id is public -- it is in the dashboard URL. Paste
+# it here rather than making it a `secret put` prompt: three identical
+# prompts in a row is how the wrong value ends up in the wrong slot.
+# ---------------------------------------------------------------------
 [vars]
 ZONE_NAME = "dogefundme.com"
+CF_ZONE_ID = "PASTE_ZONE_ID_HERE"
 
-# CF_ZONE_ID is not a secret (it appears in the dashboard URL) but is set
-# alongside the token for clarity:
-#   npx wrangler secret put CF_ZONE_ID
+# ---------------------------------------------------------------------
+# SECRETS — exactly two. Run each on its own and read the label first.
 #
-# Secrets, set with `npx wrangler secret put <NAME>`:
-#   PIN_SECRET    — random, 32+ bytes. Rotating it invalidates every PIN.
-#   CF_API_TOKEN  — scoped to Zone:DNS:Edit on dogefundme.com ONLY.
-#                   Not a global key. This worker is internet-facing.
+#   npx wrangler secret put PIN_SECRET
+#     A random 64-char hex string you generate. Nothing external.
+#     Rotating it invalidates every PIN, with no recovery path.
+#
+#   npx wrangler secret put CF_API_TOKEN
+#     A token created in the Cloudflare dashboard, scoped to
+#     Zone:DNS:Edit on dogefundme.com ONLY. Not a global key, and not
+#     the same value as PIN_SECRET. This worker is internet-facing.
+# ---------------------------------------------------------------------
 
 [[d1_databases]]
 binding = "DB"

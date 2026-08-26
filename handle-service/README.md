@@ -65,11 +65,34 @@ Put that id in `wrangler.toml`, then:
 
 ```bash
 npm run db:init            # create tables on the remote D1
-npx wrangler secret put PIN_SECRET      # random, 32+ bytes
-npx wrangler secret put CF_API_TOKEN    # Zone:DNS:Edit on dogefundme.com ONLY
-npx wrangler secret put CF_ZONE_ID
+```
+
+**CF_ZONE_ID is not a secret.** Paste it straight into `wrangler.toml` under
+`[vars]`. Find it at Cloudflare → dogefundme.com → Overview → right sidebar
+→ Zone ID.
+
+Then exactly **two** secrets. Run them one at a time and read the label
+before pasting — they take completely different values:
+
+```bash
+npx wrangler secret put PIN_SECRET
+```
+A random 64-char hex string you generate yourself:
+`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+
+```bash
+npx wrangler secret put CF_API_TOKEN
+```
+A token from Cloudflare → My Profile → API Tokens → *Edit zone DNS*,
+restricted to `dogefundme.com`. **Not** the PIN_SECRET value.
+
+```bash
 npm run deploy
 ```
+
+The worker refuses to serve if `CF_API_TOKEN` equals `PIN_SECRET` or the
+zone id is still the placeholder, so a mixup fails loudly at the first
+request instead of silently at the first DNS write.
 
 **The API token must be scoped to `Zone:DNS:Edit` on `dogefundme.com` and nothing else.** This worker is internet-facing; a global key here would put every zone on the account behind a PIN.
 
