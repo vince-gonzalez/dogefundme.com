@@ -39,11 +39,11 @@
   "homepage": "https://dogefundme.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zengineco/dogefundme.com.git",
+    "url": "git+https://github.com/vince-gonzalez/dogefundme.com.git",
     "directory": "cli"
   },
   "bugs": {
-    "url": "https://github.com/zengineco/dogefundme.com/issues"
+    "url": "https://github.com/vince-gonzalez/dogefundme.com/issues"
   },
   "author": "Vince Gonzalez (F-Keys) <hello@f-keys.com> (https://f-keys.com)",
   "license": "MIT",
