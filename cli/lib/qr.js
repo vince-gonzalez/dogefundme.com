@@ -47,22 +47,32 @@ function matrix(text, ecc) {
 }
 
 /**
- * Render to a string of ANSI lines. Two module rows per text row.
+ * Render to a string of lines. Two module rows per text row.
+ *
+ * opts.color  — terminal renders ANSI. Forces black-on-white, which is
+ *               always correctly polarised regardless of the user's theme.
+ * opts.invert — no ANSI available. Swap glyph polarity so the code reads
+ *               correctly on a DARK terminal, where a bare '█' is a light
+ *               pixel. Without this a QR on a dark theme is inverted, and
+ *               most phone scanners refuse an inverted code.
  */
 function render(text, opts) {
   opts = opts || {};
+  var color = opts.color !== false;
+  var flip = !color && opts.invert !== false;   // dark terminal is the default
   var m = matrix(text, opts.ecc);
   var lines = [];
 
   for (var row = 0; row < m.size; row += 2) {
-    var out = BLACK_ON_WHITE;
+    var out = color ? BLACK_ON_WHITE : '';
     for (var col = 0; col < m.size; col++) {
       var top = m.dark(row, col);
       // an odd final row pairs with a light module, not with nothing
       var bottom = (row + 1 < m.size) ? m.dark(row + 1, col) : false;
+      if (flip) { top = !top; bottom = !bottom; }
       out += top ? (bottom ? BOTH : UPPER) : (bottom ? LOWER : NONE);
     }
-    lines.push(out + RESET);
+    lines.push(out + (color ? RESET : ''));
   }
   return lines.join('\n');
 }

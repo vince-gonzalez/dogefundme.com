@@ -20,17 +20,59 @@ var qr = require('../lib/qr.js');
 var doge = require('../lib/doge.js');
 var resolver = require('../lib/resolve.js');
 var chain = require('../lib/chain.js');
+var shiba = require('../lib/shiba.js');
 
+var ESC = String.fromCharCode(27);
 var C = {
-  dim: '[2m', bold: '[1m', reset: '[0m',
-  gold: '[38;5;178m', green: '[38;5;42m', red: '[38;5;203m', grey: '[38;5;245m'
+  dim: ESC + '[2m', bold: ESC + '[1m', reset: ESC + '[0m',
+  gold: ESC + '[38;5;178m', green: ESC + '[38;5;42m', red: ESC + '[38;5;203m'
 };
-if (process.env.NO_COLOR || !process.stdout.isTTY) {
-  Object.keys(C).forEach(function (k) { C[k] = ''; });
+
+/**
+ * Does this terminal actually render ANSI?
+ *
+ * isTTY is not enough on Windows. Classic cmd.exe is a TTY but does not
+ * enable virtual-terminal processing, so escape codes print as literal
+ * text -- which is worse than no colour, because it is unreadable
+ * exactly when something has gone wrong and you need to read it.
+ */
+function supportsColor() {
+  if (process.env.NO_COLOR || process.env.NODE_DISABLE_COLORS) return false;
+  if (process.env.FORCE_COLOR) return true;
+  if (!process.stdout.isTTY) return false;
+  if (process.platform !== 'win32') return true;
+  // Windows: only trust terminals known to handle VT sequences.
+  return !!(process.env.WT_SESSION ||        // Windows Terminal
+            process.env.TERM_PROGRAM ||      // VS Code, Hyper, others
+            process.env.ConEmuANSI === 'ON' ||
+            process.env.ANSICON ||
+            process.env.TERM);               // Git Bash, MSYS, Cygwin
 }
 
+var COLOR = supportsColor();
+if (!COLOR) Object.keys(C).forEach(function (k) { C[k] = ''; });
+
 function out(s) { process.stdout.write((s === undefined ? '' : s) + '\n'); }
-function banner() { out(''); out('  ' + C.gold + C.bold + 'dogefundme' + C.reset + C.dim + '  much terminal' + C.reset); out(''); }
+
+/**
+ * The dog, but never at the QR's expense. `reserve` is how many rows the
+ * rest of the command still needs; if the art will not fit above that,
+ * it is silently dropped. A picture that pushes a payment code off the
+ * screen has made the tool worse.
+ */
+function banner(reserve) {
+  out('');
+  if (!process.stdout.isTTY) return;
+  var art = shiba.art(process.stdout.columns || 80);
+  if (!art) return;
+  var have = (process.stdout.rows || 24) - (reserve || 0) - 2;
+  if (art.length > have) {
+    art = shiba.SMALL;
+    if (art.length > have) return;
+  }
+  art.forEach(function (line) { out('  ' + C.gold + line + C.reset); });
+  out('');
+}
 function die(msg) { out(''); out('  ' + C.red + '✕ ' + msg + C.reset); out(''); process.exit(1); }
 
 function usage() {
@@ -47,6 +89,8 @@ function usage() {
   out('');
 }
 
+function ecc0(uri) { return qr.chooseEcc(uri) || 'L'; }
+
 function showQR(uri, label) {
   var ecc = qr.chooseEcc(uri);
   if (!ecc) {
@@ -57,8 +101,12 @@ function showQR(uri, label) {
         (uri.length > 70 ? ' — a shorter --for note would help' : '') + C.reset);
     out('');
   } else {
-    out(qr.render(uri, { ecc: ecc }));
+    out(qr.render(uri, { ecc: ecc, color: COLOR }));
     out('');
+    if (!COLOR) {
+      out('  ' + C.dim + 'no colour support detected — drawn for a dark terminal.' + C.reset);
+      out('  ' + C.dim + 'if it will not scan, try FORCE_COLOR=1' + C.reset);
+    }
   }
   if (label) { out('  ' + C.dim + label + C.reset); }
   out('  ' + uri);
@@ -73,13 +121,11 @@ async function resolveOrDie(target, domain) {
 
 function printResolved(r) {
   if (r.via === 'dns') {
-    out('  ' + C.dim + '@' + r.handle + ' →' + C.reset + '  ' + C.bold + r.address + C.reset);
-    out('  ' + C.dim + 'via DNS  ' + r.record + C.reset);
+    out('  ' + C.dim + '@' + r.handle + C.reset + '  ' + C.bold + r.address + C.reset);
   } else {
     out('  ' + C.bold + r.address + C.reset);
-    out('  ' + C.dim + 'address given directly, checksum valid' + C.reset);
   }
-  out('  ' + C.dim + 'Check this address before you send. Dogecoin is irreversible.' + C.reset);
+  out('  ' + C.dim + 'check this address — dogecoin is irreversible' + C.reset);
   out('');
 }
 
@@ -134,7 +180,7 @@ async function cmdSend(target, amountArg, opts) {
   var uri = doge.buildURI(r.address, amt.text, opts.for);
   if (opts.json) { out(JSON.stringify({ address: r.address, amount: amt.amount, uri: uri, via: r.via }, null, 2)); return; }
 
-  banner();
+  banner(qr.dimensions(uri, ecc0(uri)).rows + 8);
   printResolved(r);
   if (amt.amount) out('  ' + C.bold + chain.fmt(amt.amount) + ' DOGE' + C.reset + (opts.for ? C.dim + '  · ' + opts.for + C.reset : ''));
   else out('  ' + C.dim + 'no amount set — the sender chooses' + C.reset);
@@ -154,7 +200,7 @@ async function cmdAsk(amountArg, opts) {
   var uri = doge.buildURI(r.address, amt.text, opts.for);
   if (opts.json) { out(JSON.stringify({ address: r.address, amount: amt.amount, uri: uri }, null, 2)); return; }
 
-  banner();
+  banner(qr.dimensions(uri, ecc0(uri)).rows + 8);
   out('  ' + C.bold + 'requesting ' + (amt.amount ? chain.fmt(amt.amount) + ' DOGE' : 'any amount') + C.reset +
       (opts.for ? C.dim + '  · ' + opts.for + C.reset : ''));
   out('  ' + C.dim + 'to ' + doge.shorten(r.address) + C.reset);
