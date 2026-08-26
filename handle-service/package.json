@@ -12,5 +12,8 @@
     "db:init:local": "wrangler d1 execute dogefundme-handles --local --file=./schema.sql",
     "test": "node test.mjs"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "wrangler": "^4.126.0"
+  }
 }

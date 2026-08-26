@@ -71,7 +71,12 @@ export default {
     }
 
     const url = new URL(request.url);
-    const path = url.pathname.replace(/\/+$/, '');
+    // The worker is mounted at /h/*, so requests arrive as /h/check/x.
+    // Strip the mount prefix so routes are written once and stay valid
+    // whether this is served under /h or at a root of its own.
+    const path = url.pathname
+      .replace(/^\/h(?=\/|$)/, '')
+      .replace(/\/+$/, '');
     const db = env.DB;
     const now = Date.now();
 

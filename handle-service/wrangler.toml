@@ -22,4 +22,4 @@ ZONE_NAME = "dogefundme.com"
 [[d1_databases]]
 binding = "DB"
 database_name = "dogefundme-handles"
-database_id = "REPLACE_AFTER_CREATE"
+database_id = "e0517ac4-3c43-4300-a3de-654141770f62"

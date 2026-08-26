@@ -76,8 +76,11 @@ const env = {
   ZONE_NAME: 'dogefundme.com',
 };
 
+// Exercise the REAL mount point: the worker is routed at /h/*, so every
+// request arrives with that prefix. Testing bare paths hid a bug where
+// every endpoint 404'd in production.
 const call = async (method, path, body) => {
-  const res = await worker.fetch(new Request('https://dogefundme.com' + path, {
+  const res = await worker.fetch(new Request('https://dogefundme.com/h' + path, {
     method,
     headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '203.0.113.9' },
     body: body ? JSON.stringify(body) : undefined,
